@@ -21,10 +21,13 @@ const HERO_MUTATION_CLASS: Record<HeroMutation, string> = {
 
 interface HeroPixelSpriteProps {
   recipe: PixelSpriteRecipe;
+  heroId?: string;
   size?: number;
   flip?: boolean;
   awakened?: boolean;
   casting?: boolean;
+  angry?: boolean;
+  punching?: boolean;
   mutation?: HeroMutation;
   className?: string;
 }
@@ -141,7 +144,7 @@ export function buildPixelBustDataUrl(hero: HeroTemplate): string {
   } else if (weapon === 'seriousFist') {
     svg += `<rect x="22" y="10" width="7" height="7" fill="#DC2626"/>`;
     svg += `<rect x="23" y="11" width="5" height="5" fill="#EF4444"/>`;
-    svg += `<rect x="24" y="12" width="3" height="3" fill="#FACC15"/>`;
+    svg += `<rect x="24" y="12" width="3" height="2" fill="#FCA5A5"/>`;
     svg += `<rect x="27" y="8" width="2" height="2" fill="#FEF08A"/>`;
     svg += `<rect x="27" y="17" width="2" height="2" fill="#FACC15"/>`;
   } else {
@@ -284,10 +287,13 @@ export function buildPixelBustDataUrl(hero: HeroTemplate): string {
  */
 export const HeroPixelSprite: React.FC<HeroPixelSpriteProps> = React.memo(({
   recipe,
+  heroId,
   size = 86,
   flip = false,
   awakened = false,
   casting = false,
+  angry = false,
+  punching = false,
   mutation = 'none',
   className = '',
 }) => {
@@ -304,9 +310,173 @@ export const HeroPixelSprite: React.FC<HeroPixelSpriteProps> = React.memo(({
     capeColor,
   } = recipe;
 
+  const isSaitama = heroId === 'saitama_serious' || weapon === 'seriousFist';
   const skinShade = hexDarken(skin, 0.16);
   const hairShade = hexDarken(hairColor, 0.25);
   const outfitShade = hexDarken(outfitPrimary, 0.25);
+
+  if (isSaitama) {
+    const isFurious = angry || punching || casting;
+    return (
+      <svg
+        width={size}
+        height={size}
+        viewBox="0 0 32 32"
+        shapeRendering="crispEdges"
+        className={`pixelated select-none overflow-visible ${casting ? 'animate-cast-aura' : ''} ${mutClass} ${className}`}
+        style={{ transform: flip ? 'scaleX(-1)' : undefined }}
+        aria-hidden="true"
+      >
+        {/* Ground Hero Shadow */}
+        <ellipse
+          cx="15.5"
+          cy="30"
+          rx={punching ? 11 : 9}
+          ry="1.8"
+          fill={isFurious ? '#7F1D1D' : '#000000'}
+          opacity={isFurious ? 0.65 : 0.55}
+        />
+
+        {/* Radiant Hero God Aura Motes */}
+        <g opacity={isFurious ? 1 : 0.85}>
+          <rect x="2" y="7" width="1" height="3" fill={isFurious ? '#EF4444' : '#38BDF8'} />
+          <rect x="4" y="4" width="2" height="1" fill="#FEF08A" />
+          <rect x="26" y="4" width="2" height="1" fill="#FEF08A" />
+          <rect x="28" y="9" width="1" height="3" fill={isFurious ? '#F97316' : '#EC4899'} />
+          <rect x="2" y="19" width="2" height="2" fill={isFurious ? '#FDE047' : '#38BDF8'} />
+          <rect x="28" y="19" width="1" height="2" fill={isFurious ? '#EF4444' : '#FACC15'} />
+          {(awakened || isFurious) && (
+            <>
+              <rect x="9" y="1" width="13" height="1" fill={isFurious ? '#FCA5A5' : '#FDE047'} />
+              <rect x="8" y="2" width="2" height="1" fill={isFurious ? '#EF4444' : '#38BDF8'} />
+              <rect x="21" y="2" width="2" height="1" fill={isFurious ? '#EF4444' : '#EC4899'} />
+            </>
+          )}
+        </g>
+
+        {/* Flowing Animated Snow-White Hero Cape */}
+        <g className="animate-saitama-cape">
+          <rect x="2" y="15" width="8" height="11" fill="#090D16" />
+          <rect x="3" y="16" width="7" height="9" fill="#E2E8F0" />
+          <rect x="4" y="16" width="6" height="8" fill="#FFFFFF" />
+          <rect x="0" y="19" width="3" height="6" fill="#CBD5E1" />
+          <rect x="1" y="19" width="2" height="5" fill="#F8FAFC" />
+          {/* Cape Shadow Fold */}
+          <rect x="4" y="21" width="4" height="3" fill="#CBD5E1" />
+        </g>
+
+        {/* Sculpted Hero Legs & Gleaming Crimson Boots */}
+        <rect x="11" y="22" width="4" height="5" fill="#090D16" />
+        <rect x="16" y="22" width="4" height="5" fill="#090D16" />
+        <rect x="12" y="22" width="2" height="4" fill="#CA8A04" />
+        <rect x="17" y="22" width="2" height="4" fill="#FACC15" />
+        <rect x="10" y="26" width="4" height="3" fill="#991B1B" />
+        <rect x="11" y="26" width="3" height="2" fill="#EF4444" />
+        <rect x="17" y="26" width="5" height="3" fill="#B91C1C" />
+        <rect x="18" y="26" width="4" height="2" fill="#EF4444" />
+        <rect x="19" y="26" width="2" height="1" fill="#FCA5A5" />
+
+        {/* Back Arm (tucked heroic posture) */}
+        <rect x="8" y="16" width="3" height="5" fill="#CA8A04" />
+        <rect x="7" y="20" width="3" height="3" fill="#DC2626" />
+        <rect x="8" y="20" width="2" height="1" fill="#FCA5A5" />
+
+        {/* Golden Hero Jumpsuit Torso + Zipper + Cape Clasps + Belt */}
+        <rect x="10" y="15" width="10" height="8" fill="#090D16" />
+        <rect x="11" y="16" width="8" height="6" fill="#EAB308" />
+        <rect x="12" y="16" width="6" height="5" fill="#FACC15" />
+        {/* Heroic White Collar + Gold Cape Clasps */}
+        <rect x="11" y="15" width="8" height="1" fill="#FFFFFF" />
+        <rect x="10" y="15" width="2" height="2" fill="#090D16" />
+        <rect x="11" y="15" width="1" height="1" fill="#FDE047" />
+        <rect x="19" y="15" width="2" height="2" fill="#090D16" />
+        <rect x="19" y="15" width="1" height="1" fill="#FDE047" />
+        {/* Crisp Central Hero Zipper */}
+        <rect x="16" y="16" width="1" height="4" fill="#F8FAFC" />
+        {/* Hero Belt + Golden Buckle */}
+        <rect x="11" y="20" width="8" height="2" fill="#1E293B" />
+        <rect x="15" y="20" width="3" height="2" fill="#FACC15" />
+        <rect x="16" y="20" width="1" height="1" fill="#FEF9C3" />
+
+        {/* Ultra-Handsome Chiseled Hero Saitama Head */}
+        <rect x="11" y="4" width="9" height="1" fill="#090D16" />
+        <rect x="10" y="5" width="1" height="9" fill="#090D16" />
+        <rect x="20" y="5" width="1" height="9" fill="#090D16" />
+        <rect x="11" y="14" width="9" height="1" fill="#090D16" />
+        <rect x="11" y="5" width="9" height="9" fill="#F6D5B8" />
+        {/* Subtle Cheek & Jawline Sculpting */}
+        <rect x="11" y="13" width="8" height="1" fill="#DFA67B" />
+        <rect x="11" y="6" width="2" height="7" fill="#EBBF9B" />
+        <rect x="15" y="8" width="4" height="2" fill="#FCE8D5" />
+        {isFurious && <rect x="11" y="5" width="9" height="3" fill="#B87E5C" opacity="0.55" />}
+
+        {/* Iconic Gleaming Saitama Head Star Shine */}
+        <g className="animate-saitama-glint">
+          <rect x="12" y="6" width="3" height="1" fill="#FFFFFF" />
+          <rect x="13" y="5" width="1" height="3" fill="#FFFFFF" />
+          <rect x="14" y="7" width="1" height="1" fill="#FEF08A" />
+        </g>
+
+        {/* Expressive Handsome Hero Eyes (Stoic Beauty vs Serious Rage Mode) */}
+        {isFurious ? (
+          <>
+            {/* Intense Furrowed Serious Hero Brows + Glowing Piercing Eyes */}
+            <rect x="15" y="8" width="2" height="1" fill="#090D16" />
+            <rect x="17" y="9" width="3" height="1" fill="#090D16" />
+            <rect x="16" y="10" width="3" height="2" fill="#FFFFFF" />
+            <rect x="17" y="10" width="2" height="2" fill="#FDE047" />
+            <rect x="18" y="10" width="1" height="1" fill="#FFFFFF" />
+            {/* Sharp Serious Mouth */}
+            <rect x="16" y="13" width="3" height="1" fill="#7C2D12" />
+          </>
+        ) : (
+          <>
+            {/* Sharp Calm Hero Brows + Luminous Anime Eyes */}
+            <rect x="16" y="8" width="3" height="1" fill="#1E293B" />
+            <rect x="16" y="9" width="3" height="2" fill="#FFFFFF" />
+            <rect x="17" y="9" width="2" height="2" fill="#0F172A" />
+            <rect x="17" y="9" width="1" height="1" fill="#38BDF8" />
+            <rect x="18" y="9" width="1" height="1" fill="#FFFFFF" />
+            {/* Calm Confident Hero Mouth */}
+            <rect x="16" y="12" width="3" height="1" fill="#C28159" />
+          </>
+        )}
+
+        {/* Front Hero Arm + Crimson Glove (Normal Stance vs Devastating Serious Punch!) */}
+        {punching ? (
+          <g>
+            {/* Extended Rocket Punch Arm */}
+            <rect x="17" y="15" width="7" height="3" fill="#FACC15" />
+            <rect x="18" y="15" width="5" height="1" fill="#FEF08A" />
+            {/* Massive Crimson Serious Hero Glove */}
+            <rect x="23" y="13" width="7" height="6" fill="#090D16" />
+            <rect x="24" y="14" width="6" height="4" fill="#DC2626" />
+            <rect x="25" y="14" width="4" height="2" fill="#EF4444" />
+            <rect x="27" y="14" width="2" height="1" fill="#FCA5A5" />
+            {/* Wind Pressure & Shockwave Fist Flash */}
+            <rect x="30" y="12" width="3" height="8" fill="#FEF08A" />
+            <rect x="31" y="14" width="4" height="4" fill="#FFFFFF" />
+            <rect x="29" y="10" width="2" height="2" fill="#EF4444" />
+            <rect x="29" y="20" width="2" height="2" fill="#EF4444" />
+          </g>
+        ) : (
+          <g>
+            <rect x="17" y="16" width="4" height="3" fill="#FACC15" />
+            <rect x="18" y="16" width="2" height="1" fill="#FEF08A" />
+            <rect x="20" y="15" width="5" height="5" fill="#090D16" />
+            <rect x="21" y="16" width="4" height="3" fill="#DC2626" />
+            <rect x="22" y="16" width="2" height="1" fill="#FCA5A5" />
+            {isFurious && (
+              <>
+                <rect x="25" y="14" width="2" height="2" fill="#FEF08A" />
+                <rect x="25" y="19" width="2" height="2" fill="#EF4444" />
+              </>
+            )}
+          </g>
+        )}
+      </svg>
+    );
+  }
 
   return (
     <svg
@@ -573,15 +743,6 @@ export const HeroPixelSprite: React.FC<HeroPixelSpriteProps> = React.memo(({
           <rect x="22" y="18" width="4" height="1" fill="#94A3B8" />
         </g>
       )}
-      {weapon === 'seriousFist' && (
-        <g>
-          <rect x="21" y="14" width="6" height="6" fill="#DC2626" />
-          <rect x="22" y="15" width="4" height="4" fill="#EF4444" />
-          <rect x="24" y="15" width="3" height="3" fill="#FACC15" />
-          <rect x="27" y="13" width="2" height="2" fill="#FEF08A" />
-          <rect x="27" y="19" width="2" height="2" fill="#FACC15" />
-        </g>
-      )}
     </svg>
   );
 });
@@ -607,7 +768,8 @@ export const ProjectileBurstSprite: React.FC<ProjectileBurstSpriteProps> = React
     Dark: { core: '#F5D0FE', outer: '#9333EA' },
   };
   const pal = palettes[element];
-  const size = isUlt ? 68 : 46;
+  const isSeriousUlt = weapon === 'seriousFist' && isUlt;
+  const size = isSeriousUlt ? 96 : isUlt ? 68 : 46;
 
   return (
     <svg
@@ -638,11 +800,13 @@ export const ProjectileBurstSprite: React.FC<ProjectileBurstSpriteProps> = React
         </g>
       ) : weapon === 'seriousFist' ? (
         <g>
-          <rect x="3" y="2" width="10" height="12" fill="#DC2626" />
-          <rect x="6" y="4" width="8" height="8" fill="#FACC15" />
-          <rect x="9" y="5" width="6" height="6" fill="#FFFFFF" />
-          <rect x="0" y="4" width="4" height="2" fill="#FEF08A" />
-          <rect x="0" y="10" width="4" height="2" fill="#FEF08A" />
+          <rect x="2" y="1" width="12" height="14" fill="#DC2626" />
+          <rect x="5" y="3" width="9" height="10" fill="#F97316" />
+          <rect x="7" y="4" width="8" height="8" fill="#FACC15" />
+          <rect x="10" y="5" width="6" height="6" fill="#FFFFFF" />
+          <rect x="0" y="3" width="5" height="2" fill="#FEF08A" />
+          <rect x="0" y="7" width="6" height="2" fill="#FFFFFF" />
+          <rect x="0" y="11" width="5" height="2" fill="#FEF08A" />
         </g>
       ) : (
         <g>
@@ -693,6 +857,8 @@ export const HeroPortrait: React.FC<HeroPortraitProps> = React.memo(({
         alt={hero.name}
         width={size}
         height={size}
+        loading="lazy"
+        decoding="async"
         referrerPolicy="no-referrer"
         onError={() => {
           if (!imgFailed) setImgFailed(true);
@@ -711,6 +877,7 @@ export const HeroPortrait: React.FC<HeroPortraitProps> = React.memo(({
       style={{ width: size, height: size }}
     >
       <HeroPixelSprite
+        heroId={hero.id}
         recipe={hero.sprite}
         size={Math.round(size * 0.94)}
         awakened={awakened}
@@ -1002,6 +1169,11 @@ export const PetPixelSprite: React.FC<PetPixelSpriteProps> = React.memo(({
               <rect x="5" y="4" width="2" height="2" fill={primaryColor} />
               <rect x="11" y="4" width="2" height="2" fill={primaryColor} />
               <rect x="2" y="10" width="3" height="3" fill={secondaryColor} />
+              {species === 'fox' && <rect x="1" y="8" width="2" height="3" fill={secondaryColor} />}
+              {species === 'wolf' && <rect x="5" y="3" width="1" height="1" fill={secondaryColor} />}
+              {species === 'wolf' && <rect x="12" y="3" width="1" height="1" fill={secondaryColor} />}
+              {species === 'tanuki' && <rect x="6" y="7" width="2" height="2" fill={secondaryColor} />}
+              {species === 'tanuki' && <rect x="10" y="7" width="2" height="2" fill={secondaryColor} />}
               {species === 'tiger' && <rect x="7" y="7" width="1" height="2" fill={secondaryColor} />}
               {species === 'tiger' && <rect x="10" y="7" width="1" height="2" fill={secondaryColor} />}
             </>
@@ -1011,13 +1183,59 @@ export const PetPixelSprite: React.FC<PetPixelSpriteProps> = React.memo(({
               <rect x="4" y="3" width="2" height="3" fill={secondaryColor} />
               <rect x="12" y="3" width="2" height="3" fill={secondaryColor} />
               <rect x="1" y="8" width="4" height="2" fill={primaryColor} />
+              {species === 'tentails' && <rect x="13" y="8" width="4" height="2" fill={secondaryColor} />}
             </>
           )}
-          {(species === 'phoenix' || species === 'griffin' || species === 'crow' || species === 'owl') && (
+          {(species === 'seraph' || species === 'phoenix' || species === 'griffin' || species === 'crow' || species === 'owl') && (
             <>
               <rect x="2" y="7" width="3" height="4" fill={secondaryColor} />
               <rect x="13" y="7" width="3" height="4" fill={secondaryColor} />
               <rect x="8" y="4" width="2" height="2" fill={secondaryColor} />
+              {species === 'seraph' && <rect x="6" y="2" width="6" height="1" fill="#FEF08A" />}
+              {species === 'seraph' && <rect x="1" y="6" width="3" height="3" fill="#FFFFFF" />}
+              {species === 'seraph' && <rect x="14" y="6" width="3" height="3" fill="#FFFFFF" />}
+            </>
+          )}
+          {species === 'leviathan' && (
+            <>
+              <rect x="2" y="7" width="3" height="4" fill={secondaryColor} />
+              <rect x="13" y="7" width="3" height="4" fill={secondaryColor} />
+              <rect x="7" y="3" width="4" height="3" fill={secondaryColor} />
+              <rect x="1" y="10" width="3" height="2" fill={primaryColor} />
+            </>
+          )}
+          {species === 'cursed' && (
+            <>
+              <rect x="4" y="3" width="2" height="3" fill={secondaryColor} />
+              <rect x="12" y="3" width="2" height="3" fill={secondaryColor} />
+              <rect x="3" y="9" width="2" height="4" fill={secondaryColor} />
+              <rect x="13" y="9" width="2" height="4" fill={secondaryColor} />
+            </>
+          )}
+          {(species === 'horse' || species === 'beetle') && (
+            <>
+              <rect x="7" y="3" width="2" height="3" fill={secondaryColor} />
+              <rect x="10" y="4" width="2" height="2" fill={secondaryColor} />
+              <rect x="2" y="9" width="3" height="3" fill={secondaryColor} />
+            </>
+          )}
+          {(species === 'ape' || species === 'monkey') && (
+            <>
+              <rect x="3" y="7" width="2" height="2" fill={secondaryColor} />
+              <rect x="13" y="7" width="2" height="2" fill={secondaryColor} />
+              <rect x="1" y="10" width="4" height="2" fill={primaryColor} />
+            </>
+          )}
+          {(species === 'turtle' || species === 'toad' || species === 'slug') && (
+            <>
+              <rect x="4" y="6" width="10" height="3" fill={secondaryColor} />
+              <rect x="6" y="4" width="6" height="2" fill={primaryColor} />
+            </>
+          )}
+          {species === 'duck' && (
+            <>
+              <rect x="11" y="9" width="3" height="2" fill="#F97316" />
+              <rect x="3" y="8" width="2" height="3" fill={secondaryColor} />
             </>
           )}
           {species === 'panda' && (
@@ -1154,6 +1372,8 @@ export const RaritySymbolArt: React.FC<{
       alt={`Símbolo ${rarity}`}
       width={size}
       height={size}
+      loading="lazy"
+      decoding="async"
       referrerPolicy="no-referrer"
       onError={() => {
         if (!failed) setFailed(true);
@@ -1284,6 +1504,8 @@ export const PixelItemImage: React.FC<{
       alt={alt}
       width={size}
       height={size}
+      loading="lazy"
+      decoding="async"
       referrerPolicy="no-referrer"
       onError={() => {
         if (!imgFailed) setImgFailed(true);

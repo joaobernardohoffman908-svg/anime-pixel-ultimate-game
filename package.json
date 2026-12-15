@@ -11,6 +11,9 @@
     "android:sync": "npm run build && cap sync android",
     "android:open": "cap open android",
     "android:apk": "npm run android:sync && cd android && ./gradlew assembleDebug",
+    "android:keygen": "bash scripts/generate-keystore.sh",
+    "android:release": "npm run android:sync && cd android && ./gradlew assembleRelease",
+    "android:bundle": "npm run android:sync && cd android && ./gradlew bundleRelease",
     "clean": "rm -rf dist server.js",
     "lint": "tsc --noEmit"
   },

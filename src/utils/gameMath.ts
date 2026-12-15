@@ -279,7 +279,9 @@ export function computeHeroStats(
   gearInventory: OwnedGear[],
   crestInventory: OwnedCrest[],
   equippedPet: OwnedPet | null,
-  activeTeamUps: TeamUpBonus[]
+  activeTeamUps: TeamUpBonus[],
+  gearById?: Map<string, OwnedGear>,
+  crestById?: Map<string, OwnedCrest>
 ): ComputedHeroStats {
   const tpl = HERO_MAP[owned.templateId];
   if (!tpl) {
@@ -299,23 +301,26 @@ export function computeHeroStats(
   let spd = tpl.baseSpd + (owned.awakened ? 8 : 0) + saiyanStage * 10;
   let crit = tpl.baseCrit + (owned.awakened ? 4 : 0) + saiyanStage * 5;
 
-  // Gear
+  // Gear (O(1) lookup via Map when provided)
   const gearIds = [owned.weaponGearId, owned.relicGearId];
-  gearIds.forEach((gid) => {
-    if (!gid) return;
-    const gear = gearInventory.find((g) => g.instanceId === gid);
-    if (!gear) return;
+  for (let i = 0; i < gearIds.length; i++) {
+    const gid = gearIds[i];
+    if (!gid) continue;
+    const gear = gearById ? gearById.get(gid) : gearInventory.find((g) => g.instanceId === gid);
+    if (!gear) continue;
     const bonus = getGearComputedBonuses(gear);
     hp += bonus.hp;
     atk += bonus.atk;
     def += bonus.def;
     spd += bonus.spd;
     crit += bonus.crit;
-  });
+  }
 
-  // Crest
+  // Crest (O(1) lookup via Map when provided)
   if (owned.crestId) {
-    const crestInst = crestInventory.find((c) => c.instanceId === owned.crestId);
+    const crestInst = crestById
+      ? crestById.get(owned.crestId)
+      : crestInventory.find((c) => c.instanceId === owned.crestId);
     const crestTpl = crestInst ? CREST_MAP[crestInst.templateId] : null;
     if (crestTpl) {
       hp *= 1 + crestTpl.hpPct / 100;
@@ -383,13 +388,17 @@ export function computeHeroStats(
 export function getSquadPower(state: SaveState): number {
   const activeTeamUps = getActiveTeamUps(state.squad, state.heroes);
   const pet = state.equippedPetId ? state.pets.find((p) => p.instanceId === state.equippedPetId) || null : null;
+  const heroById = new Map(state.heroes.map((h) => [h.instanceId, h]));
+  const gearById = new Map(state.gearInventory.map((g) => [g.instanceId, g]));
+  const crestById = new Map(state.crestInventory.map((c) => [c.instanceId, c]));
   let total = 0;
-  state.squad.forEach((instId) => {
-    if (!instId) return;
-    const h = state.heroes.find((x) => x.instanceId === instId);
-    if (!h) return;
-    total += computeHeroStats(h, state.gearInventory, state.crestInventory, pet, activeTeamUps).power;
-  });
+  for (let i = 0; i < state.squad.length; i++) {
+    const instId = state.squad[i];
+    if (!instId) continue;
+    const h = heroById.get(instId);
+    if (!h) continue;
+    total += computeHeroStats(h, state.gearInventory, state.crestInventory, pet, activeTeamUps, gearById, crestById).power;
+  }
   return total;
 }
 
@@ -583,11 +592,24 @@ export function rollPetFromEgg(
   }
 
   if (isBeastEgg) {
-    const secChance = Math.min(10, 1.5 * luckMult);
-    const mythChance = Math.min(36, 15.0 * Math.min(2.0, luckMult));
-    if (r < secChance) {
-      pool = eligiblePets.filter((p) => ['ten_tails', 'void_wyrm'].includes(p.id));
-    } else if (r < secChance + mythChance) {
+    const divChance = Math.min(2.2, 0.25 * luckMult);
+    const secChance = Math.min(11, 1.8 * luckMult);
+    const mythChance = Math.min(38, 16.5 * Math.min(2.0, luckMult));
+    if (r < divChance) {
+      pool = eligiblePets.filter((p) => p.rarity === 'Divine');
+    } else if (r < divChance + secChance) {
+      pool = eligiblePets.filter((p) =>
+        [
+          'ten_tails',
+          'void_wyrm',
+          'eclipse_leviathan',
+          'shinigami_reaper_pet',
+          'amaterasu_kitsune',
+          'celestial_kirin',
+          'abyssal_kraken',
+        ].includes(p.id)
+      );
+    } else if (r < divChance + secChance + mythChance) {
       pool = eligiblePets.filter((p) =>
         [
           'nine_tail_fox',
@@ -597,6 +619,12 @@ export function rollPetFromEgg(
           'eight_tail_ox',
           'cyber_wolf',
           'kitsune_astral',
+          'crimson_oni',
+          'phantom_panther',
+          'emerald_basilisk',
+          'frost_valkyrie_owl',
+          'golden_tanuki_mythic',
+          'shadow_monarch_hound',
         ].includes(p.id)
       );
     } else {

@@ -92,6 +92,29 @@ export const TeamView: React.FC<TeamViewProps> = ({
     [saveState.pets, saveState.equippedPetId]
   );
 
+  const heroById = useMemo(
+    () => new Map(saveState.heroes.map((h) => [h.instanceId, h])),
+    [saveState.heroes]
+  );
+
+  const gearById = useMemo(
+    () => new Map(saveState.gearInventory.map((g) => [g.instanceId, g])),
+    [saveState.gearInventory]
+  );
+
+  const crestById = useMemo(
+    () => new Map(saveState.crestInventory.map((c) => [c.instanceId, c])),
+    [saveState.crestInventory]
+  );
+
+  const squadIndexMap = useMemo(() => {
+    const map = new Map<string, number>();
+    saveState.squad.slice(0, unlockedSlots).forEach((id, idx) => {
+      if (id && !map.has(id)) map.set(id, idx);
+    });
+    return map;
+  }, [saveState.squad, unlockedSlots]);
+
   const sortedHeroes = useMemo(() => {
     const rarityOrder: Record<Rarity, number> = {
       God: 7,
@@ -222,7 +245,7 @@ export const TeamView: React.FC<TeamViewProps> = ({
               }
 
               const instId = saveState.squad[idx] || null;
-              const owned = instId ? saveState.heroes.find((h) => h.instanceId === instId) : null;
+              const owned = instId ? heroById.get(instId) || null : null;
               const tpl = owned ? HERO_MAP[owned.templateId] : null;
               const stats =
                 owned && tpl
@@ -231,7 +254,9 @@ export const TeamView: React.FC<TeamViewProps> = ({
                       saveState.gearInventory,
                       saveState.crestInventory,
                       equippedPet,
-                      activeTeamUps
+                      activeTeamUps,
+                      gearById,
+                      crestById
                     )
                   : null;
               const isPicking = equippingSlotIdx === idx;
@@ -282,10 +307,12 @@ export const TeamView: React.FC<TeamViewProps> = ({
                   {owned && tpl && stats ? (
                     <>
                       <HeroPixelSprite
+                        heroId={tpl.id}
                         recipe={tpl.sprite}
                         size={50}
                         awakened={owned.awakened}
                         mutation={owned.mutation}
+                        className={tpl.id === 'saitama_serious' ? 'animate-saitama-idle' : ''}
                       />
                       <div className="w-full space-y-0.5">
                         <div className="text-[11px] font-semibold text-white truncate">
@@ -405,14 +432,16 @@ export const TeamView: React.FC<TeamViewProps> = ({
             const tpl = HERO_MAP[owned.templateId];
             if (!tpl) return null;
             const rc = RARITY_COLORS[tpl.rarity];
-            const inSquadIdx = saveState.squad.slice(0, unlockedSlots).indexOf(owned.instanceId);
+            const inSquadIdx = squadIndexMap.get(owned.instanceId) ?? -1;
             const inSquad = inSquadIdx >= 0;
             const stats = computeHeroStats(
               owned,
               saveState.gearInventory,
               saveState.crestInventory,
               equippedPet,
-              activeTeamUps
+              activeTeamUps,
+              gearById,
+              crestById
             );
             const mutDef = owned.mutation && owned.mutation !== 'none' ? HERO_MUTATION_MAP[owned.mutation] : null;
             const isColorfulMut =
@@ -424,7 +453,7 @@ export const TeamView: React.FC<TeamViewProps> = ({
             return (
               <div
                 key={owned.instanceId}
-                className={`p-2.5 border-2 ${
+                className={`pixel-card-auto p-2.5 border-2 ${
                   isColorfulMut ? 'border-god-rainbow bg-god-rainbow' : `${rc.border} ${rc.bg}`
                 } flex flex-col justify-between gap-2 transition-all hover:brightness-110`}
               >

@@ -99,6 +99,8 @@ interface CombatUnit {
   saiyanStage?: number;
   saiyanStacks?: number;
   mutation?: HeroMutation;
+  rage?: number;
+  isAngry?: boolean;
 }
 
 interface FloatingPopup {
@@ -217,6 +219,9 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
   const [allies, setAllies] = useState<CombatUnit[]>([]);
   const [enemies, setEnemies] = useState<CombatUnit[]>([]);
   const [animatingUid, setAnimatingUid] = useState<{ uid: string; kind: 'atk' | 'hit' } | null>(null);
+  const [punchingUid, setPunchingUid] = useState<string | null>(null);
+  const [cameraShake, setCameraShake] = useState<boolean>(false);
+  const [seriousFlash, setSeriousFlash] = useState<boolean>(false);
   const [castingUid, setCastingUid] = useState<string | null>(null);
   const [hitTargetUids, setHitTargetUids] = useState<string[]>([]);
   const [projectiles, setProjectiles] = useState<ActiveProjectile[]>([]);
@@ -323,9 +328,13 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
 
   const buildAllies = useCallback((): CombatUnit[] => {
     const units: CombatUnit[] = [];
+    const heroById = new Map(saveState.heroes.map((h) => [h.instanceId, h]));
+    const gearById = new Map(saveState.gearInventory.map((g) => [g.instanceId, g]));
+    const crestById = new Map(saveState.crestInventory.map((c) => [c.instanceId, c]));
+
     saveState.squad.forEach((instId) => {
       if (!instId) return;
-      const owned = saveState.heroes.find((h) => h.instanceId === instId);
+      const owned = heroById.get(instId);
       if (!owned) return;
       const tpl = HERO_MAP[owned.templateId];
       if (!tpl) return;
@@ -334,7 +343,9 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
         saveState.gearInventory,
         saveState.crestInventory,
         equippedPet,
-        activeTeamUps
+        activeTeamUps,
+        gearById,
+        crestById
       );
       const startEnergy = tpl.id === 'soul_king' ? 45 : 25;
       units.push({
@@ -365,6 +376,8 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
         saiyanStage: getEffectiveSaiyanStage(owned),
         saiyanStacks: 0,
         mutation: owned.mutation || 'none',
+        rage: tpl.id === 'saitama_serious' ? 40 : 0,
+        isAngry: false,
       });
     });
     return units;
@@ -717,15 +730,29 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
       if (targets.length === 0) return;
 
       const tpl = actor.templateId ? HERO_MAP[actor.templateId] : null;
-      const canUlt = actor.energy >= 100 && (forceUlt || autoModeRef.current || actor.side === 'enemy');
+      const isSaitama = actor.templateId === 'saitama_serious';
+      const nextSaitamaRage = isSaitama ? Math.min(100, (actor.rage || 0) + 35) : 0;
+      const canUlt =
+        (actor.energy >= 100 || (isSaitama && (actor.isAngry || nextSaitamaRage >= 100))) &&
+        (forceUlt || autoModeRef.current || actor.side === 'enemy' || (isSaitama && nextSaitamaRage >= 100));
       const isUlt = canUlt && (actor.side === 'ally' ? !!tpl : true);
+      const isSeriousRagePunch = isSaitama && isUlt;
+
+      if (isSaitama) {
+        actor.rage = isSeriousRagePunch ? 0 : nextSaitamaRage;
+        actor.isAngry = !isSeriousRagePunch && nextSaitamaRage >= 70;
+        setPunchingUid(actor.uid);
+        scheduleTimeout(() => {
+          setPunchingUid((cur) => (cur === actor.uid ? null : cur));
+        }, 420);
+      }
 
       setAnimatingUid({ uid: actor.uid, kind: 'atk' });
       setCastingUid(actor.uid);
       scheduleTimeout(() => {
         setAnimatingUid(null);
         setCastingUid(null);
-      }, 280);
+      }, isSeriousRagePunch ? 420 : 280);
 
       // Every hero & enemy launches a visible pixel rajada / poder!
       spawnProjectile(actor.element, actor.weapon, isUlt, actor.side);
@@ -733,7 +760,14 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
         sfx.blaster();
       }
 
-      if (isUlt) {
+      if (isSeriousRagePunch) {
+        actor.energy = 0;
+        sfx.seriousPunch();
+        setCameraShake(true);
+        setSeriousFlash(true);
+        scheduleTimeout(() => setCameraShake(false), 540);
+        scheduleTimeout(() => setSeriousFlash(false), 450);
+      } else if (isUlt) {
         actor.energy = 0;
         sfx.skill();
       } else {
@@ -741,7 +775,6 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
       }
       actor.atb = 0;
 
-      const isSaitama = actor.templateId === 'saitama_serious';
       const equippedSkill = actor.equippedSkillId ? SHOP_SKILL_MAP[actor.equippedSkillId] : null;
       const evolvePerHit =
         actor.side === 'ally'
@@ -758,7 +791,11 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
       if (actor.atkBuffTurns > 0) actor.atkBuffTurns -= 1;
 
       if (evolvePerHit > 0 && actor.saiyanStacks && (actor.saiyanStacks === 1 || actor.saiyanStacks % 2 === 1)) {
-        spawnPopup(actor.uid, `PODER +${Math.round((evolvingMult - 1) * 100)}%`, 'status');
+        spawnPopup(
+          actor.uid,
+          isSaitama && actor.isAngry ? 'RAIVA MÁXIMA!' : `PODER +${Math.round((evolvingMult - 1) * 100)}%`,
+          'status'
+        );
       }
 
       const hitIds: string[] = [];
@@ -766,7 +803,9 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
 
       if (isUlt && tpl && actor.side === 'ally') {
         const skill = tpl.skill;
-        showSkillTicker(`${skill.name.toUpperCase()}`);
+        showSkillTicker(
+          isSeriousRagePunch ? 'SAITAMA COM RAIVA · SOCO SÉRIO!' : `${skill.name.toUpperCase()}`
+        );
 
         if (skill.targetType === 'teamHeal' || skill.targetType === 'teamBuff') {
           friends.forEach((f) => {
@@ -800,20 +839,33 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
             hitIds.push(t.uid);
             const elemMult = getElementMultiplier(actor.element, t.element);
             const defEffective = t.armorBreakTurns > 0 ? t.def * 0.65 : t.def;
-            const isCrit = Math.random() * 100 < actor.crit;
+            const isCrit = isSeriousRagePunch || Math.random() * 100 < actor.crit;
             const defFactor = isSaitama ? 1.0 : 100 / (100 + defEffective * 0.8);
             const variance = isSaitama ? 1.0 + Math.random() * 0.12 : 0.94 + Math.random() * 0.12;
-            const raw = atkPower * skill.multiplier * Math.max(1.0, isSaitama ? elemMult : 0) * (isSaitama ? 1 : elemMult) * defFactor;
+            const raw =
+              atkPower *
+              skill.multiplier *
+              (isSaitama ? Math.max(1.0, elemMult) : elemMult) *
+              defFactor;
             let dmg = Math.max(20, Math.round(raw * (isCrit ? 1.65 : 1.0) * variance));
-            dealtTotal += dmg;
 
-            if (t.shield > 0) {
-              const absorbed = Math.min(t.shield, dmg);
-              t.shield -= absorbed;
-              dmg -= absorbed;
+            if (isSeriousRagePunch) {
+              // Soco Sério de Saitama acaba com qualquer vilão em 1 golpe — mesmo com vida infinita!
+              const guaranteedKill = Number.isFinite(t.hp) ? Math.max(dmg, t.hp) : dmg;
+              t.shield = 0;
+              t.hp = 0;
+              dealtTotal += Number.isFinite(guaranteedKill) ? guaranteedKill : dmg;
+              spawnPopup(t.uid, `SOCO SÉRIO! -${formatCompactNumber(guaranteedKill)}`, 'crit');
+            } else {
+              dealtTotal += dmg;
+              if (t.shield > 0) {
+                const absorbed = Math.min(t.shield, dmg);
+                t.shield -= absorbed;
+                dmg -= absorbed;
+              }
+              t.hp = Math.max(0, t.hp - dmg);
+              spawnPopup(t.uid, `${formatCompactNumber(dmg)}`, isCrit ? 'crit' : 'dmg');
             }
-            t.hp = Math.max(0, t.hp - dmg);
-            spawnPopup(t.uid, `${formatCompactNumber(dmg)}`, isCrit ? 'crit' : 'dmg');
 
             if (skill.effect === 'timeStop') {
               t.stunTurns = Math.max(t.stunTurns, 2);
@@ -861,6 +913,20 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
         }
         target.hp = Math.max(0, target.hp - dmg);
         target.energy = Math.min(100, target.energy + 12);
+
+        // Quando um vilão ataca a equipe, Saitama fica com mais raiva!
+        if (actor.side === 'enemy') {
+          allA.forEach((ally) => {
+            if (ally.hp > 0 && ally.templateId === 'saitama_serious') {
+              const boostedRage = Math.min(100, (ally.rage || 0) + 30);
+              ally.rage = boostedRage;
+              if (boostedRage >= 70) ally.isAngry = true;
+              if (boostedRage >= 100) {
+                spawnPopup(ally.uid, 'RAIVA! SOCO PRONTO!', 'crit');
+              }
+            }
+          });
+        }
 
         if (target.hp <= 0 && target.templateId === 'soul_king' && !target.reviveUsed) {
           target.reviveUsed = true;
@@ -1190,16 +1256,34 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
 
   return (
     <div
-      className="fixed inset-0 w-full h-[100dvh] overflow-hidden bg-[#120A10] flex flex-col justify-between select-none touch-manipulation"
+      className={`fixed inset-0 w-full h-[100dvh] overflow-hidden bg-[#120A10] flex flex-col justify-between select-none touch-manipulation ${
+        cameraShake ? 'animate-camera-serious-shake' : ''
+      }`}
       onPointerDown={() => {
         if (bgmEnabled) sfx.startMusic();
       }}
     >
+      {/* Saitama Serious Punch Crimson-Gold Shockwave Flash */}
+      {seriousFlash && (
+        <div
+          aria-hidden="true"
+          className="fixed inset-0 z-30 pointer-events-none flex items-center justify-center"
+        >
+          <div
+            className="w-[460px] h-[460px] rounded-full border-8 border-amber-300 shadow-[0_0_70px_rgba(239,68,68,0.8)] animate-serious-impact-wave"
+            style={{
+              background:
+                'radial-gradient(circle, rgba(255,255,255,0.65) 0%, rgba(239,68,68,0.45) 45%, transparent 72%)',
+            }}
+          />
+        </div>
+      )}
       {/* Full-Screen Pixel Japanese Temple / Dojo Backdrop */}
       <img
         src={ARENA_BACKDROP}
         alt="Arena Anime Pixel Ultimate"
         referrerPolicy="no-referrer"
+        decoding="async"
         className="absolute inset-0 w-full h-full object-cover pixelated opacity-80 pointer-events-none"
       />
       {/* Warm Crimson & Golden Dojo Atmospheric Tint (no heavy full-screen scanline compositing) */}
@@ -1239,7 +1323,7 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
             {nowMs < EVENT_CONFIG.endsAtMs && (
               <button
                 onClick={() => {
-                  sfx.click();
+                  sfx.menuOpen();
                   if (onOpenEvent) onOpenEvent();
                   else onOpenMenu('shop');
                 }}
@@ -1327,7 +1411,7 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
               </div>
               <button
                 onClick={() => {
-                  sfx.click();
+                  sfx.menuOpen();
                   onOpenMenu('shop');
                 }}
                 aria-label="Abrir Loja"
@@ -1342,7 +1426,7 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
             {isIpAdmin && (
               <button
                 onClick={() => {
-                  sfx.click();
+                  sfx.menuOpen();
                   if (onOpenAdmin) onOpenAdmin();
                 }}
                 title="Abrir Painel Administrador (IP Autorizado)"
@@ -1357,6 +1441,7 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
               onClick={() => {
                 onToggleBgm();
               }}
+              aria-label={bgmEnabled ? 'Desligar Música' : 'Ligar Música'}
               title={bgmEnabled ? 'Desligar Música' : 'Ligar Música'}
               className={`pixel-btn p-1.5 text-xs cursor-pointer ${
                 bgmEnabled ? 'bg-[#1D2842] text-amber-300' : 'bg-[#17121D] text-slate-500'
@@ -1369,6 +1454,7 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
               onClick={() => {
                 onToggleSound();
               }}
+              aria-label={saveState.soundEnabled ? 'Silenciar Efeitos' : 'Ativar Efeitos'}
               title={saveState.soundEnabled ? 'Silenciar Efeitos' : 'Ativar Efeitos'}
               className={`pixel-btn p-1.5 text-xs cursor-pointer ${
                 saveState.soundEnabled ? 'bg-[#1D2842] text-emerald-300' : 'bg-[#17121D] text-slate-500'
@@ -1379,7 +1465,7 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
 
             <button
               onClick={() => {
-                sfx.click();
+                sfx.menuOpen();
                 if (onOpenAccount) onOpenAccount();
                 else onOpenMenu('more');
               }}
@@ -1410,7 +1496,7 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
 
             <button
               onClick={() => {
-                sfx.click();
+                sfx.menuOpen();
                 setStatsOpen((v) => !v);
               }}
               className="pixel-btn bg-[#18121E]/95 border border-sky-400/70 px-3 py-1.5 text-[10px] sm:text-xs font-pixel text-slate-100 flex items-center gap-1.5 cursor-pointer"
@@ -1457,19 +1543,22 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
       </header>
 
       {/* Boss Wide HP Bar just like in the Roblox screenshot */}
-      {activeBoss && (
-        <div className="relative z-20 mx-auto w-[72%] max-w-2xl mt-1">
-          <div className="h-3.5 bg-[#1A0D12] border-2 border-amber-400/80 relative overflow-hidden shadow-[0_2px_0_#000]">
-            <div
-              className="h-full bg-gradient-to-r from-emerald-400 via-lime-400 to-amber-400 transition-all duration-150"
-              style={{ width: `${Math.max(0, Math.round((activeBoss.hp / activeBoss.maxHp) * 100))}%` }}
-            />
-            <span className="absolute inset-0 flex items-center justify-center font-pixel text-[9px] text-white drop-shadow-[0_1px_1px_#000]">
-              CHEFÃO - {activeBoss.name} ({formatCompactNumber(activeBoss.hp)})
-            </span>
+      {activeBoss && (() => {
+        const bossHpPct = Math.max(0, Math.min(100, Math.round((activeBoss.hp / activeBoss.maxHp) * 100)));
+        return (
+          <div className="relative z-20 mx-auto w-[76%] max-w-2xl mt-1">
+            <div className="h-4 bg-[#1A0D12]/95 border-2 border-amber-400/90 relative overflow-hidden shadow-[inset_1px_1px_0_rgba(255,255,255,0.12),0_3px_0_#000]">
+              <div
+                className="h-full bg-gradient-to-r from-rose-500 via-amber-400 to-lime-400 transition-all duration-150"
+                style={{ width: `${bossHpPct}%` }}
+              />
+              <span className="absolute inset-0 flex items-center justify-center font-pixel text-[9px] text-white drop-shadow-[0_1px_1px_#000]">
+                CHEFÃO - {activeBoss.name} · {formatCompactNumber(activeBoss.hp)} ({bossHpPct}%)
+              </span>
+            </div>
           </div>
-        </div>
-      )}
+        );
+      })()}
 
       {/* ================= CENTER ARENA + LEFT VERTICAL DOCK ================= */}
       <div className="relative z-10 flex-1 flex items-center px-2 sm:px-4 min-h-0">
@@ -1482,7 +1571,7 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
             <button
               key={btn.id}
               onClick={() => {
-                sfx.click();
+                sfx.menuOpen();
                 onOpenMenu(btn.id);
               }}
               className="group relative flex flex-col items-center cursor-pointer"
@@ -1554,6 +1643,7 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
                   unit={unit}
                   popups={popupsByUid[unit.uid]}
                   isAnimating={animatingUid?.uid === unit.uid}
+                  isPunching={punchingUid === unit.uid}
                   isCasting={castingUid === unit.uid}
                   isHit={hitTargetUids.includes(unit.uid)}
                   onManualUltUid={handleManualUltByUid}
@@ -1568,6 +1658,7 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
                   unit={unit}
                   popups={popupsByUid[unit.uid]}
                   isAnimating={animatingUid?.uid === unit.uid}
+                  isPunching={punchingUid === unit.uid}
                   isCasting={castingUid === unit.uid}
                   isHit={hitTargetUids.includes(unit.uid)}
                   onManualUltUid={handleManualUltByUid}
@@ -1622,10 +1713,14 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
               <div
                 key={unit.uid}
                 onClick={() => {
-                  if (readyUlt) executeSkillOrAttack(unit.uid, true);
-                  else onOpenMenu('heroes');
+                  if (readyUlt) {
+                    executeSkillOrAttack(unit.uid, true);
+                  } else {
+                    sfx.menuOpen();
+                    onOpenMenu('heroes');
+                  }
                 }}
-                className={`relative bg-[#17121E]/95 border-2 p-1.5 sm:p-2 flex items-center gap-2 shadow-[0_3px_0_#07050A] cursor-pointer transition-colors ${
+                className={`relative bg-[#17121E]/95 border-2 p-1.5 sm:p-2 flex items-center gap-2 shadow-[inset_1px_1px_0_rgba(255,255,255,0.08),0_3px_0_#07050A] cursor-pointer transition-colors ${
                   tpl.rarity === 'God' || hasRainbowMut
                     ? 'border-god-rainbow'
                     : readyUlt
@@ -1678,7 +1773,7 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
         {/* Bottom-Right Golden ROLETA Button (heroes earned strictly by spinning the Roulette!) */}
         <button
           onClick={() => {
-            sfx.click();
+            sfx.menuOpen();
             onOpenMenu('shop');
           }}
           className="pixel-btn shrink-0 bg-gradient-to-b from-amber-300 to-amber-500 border-2 border-amber-100 px-3 sm:px-5 py-2 flex flex-col items-center justify-center gap-1 shadow-[0_4px_0_#78350F] cursor-pointer"
@@ -1699,6 +1794,7 @@ interface ArenaUnitSpriteProps {
   unit: CombatUnit;
   popups?: FloatingPopup[];
   isAnimating: boolean;
+  isPunching?: boolean;
   isCasting: boolean;
   isHit: boolean;
   onManualUltUid?: (uid: string) => void;
@@ -1708,6 +1804,7 @@ const ArenaUnitSprite: React.FC<ArenaUnitSpriteProps> = React.memo(({
   unit,
   popups,
   isAnimating,
+  isPunching = false,
   isCasting,
   isHit,
   onManualUltUid,
@@ -1715,6 +1812,7 @@ const ArenaUnitSprite: React.FC<ArenaUnitSpriteProps> = React.memo(({
   const hpPct = Math.max(0, Math.min(100, Math.round((unit.hp / unit.maxHp) * 100)));
   const tpl = unit.templateId ? HERO_MAP[unit.templateId] : null;
   const dead = unit.hp <= 0;
+  const isSaitama = unit.templateId === 'saitama_serious';
   const canManualUlt = unit.side === 'ally' && !dead && unit.energy >= 100 && Boolean(onManualUltUid);
 
   return (
@@ -1743,7 +1841,7 @@ const ArenaUnitSprite: React.FC<ArenaUnitSpriteProps> = React.memo(({
         </div>
       ))}
 
-      {/* Overhead Mini Status + HP Bar */}
+      {/* Overhead Mini Status + HP Bar + Saitama Rage */}
       <div className="w-20 sm:w-24 mb-0.5 text-center">
         <div className="text-[9px] font-pixel text-white truncate [text-shadow:0_1px_1px_#000]">
           {unit.name}
@@ -1756,6 +1854,11 @@ const ArenaUnitSprite: React.FC<ArenaUnitSpriteProps> = React.memo(({
             style={{ width: `${hpPct}%` }}
           />
         </div>
+        {isSaitama && !dead && (
+          <div className="text-[8px] font-mono-num font-bold text-rose-300 mt-0.5 [text-shadow:0_1px_1px_#000]">
+            {unit.isAngry ? 'RAIVA SÉRIA!' : `RAIVA ${unit.rage || 0}%`}
+          </div>
+        )}
       </div>
 
       {/* Animated Side-Profile Pixel Sprite */}
@@ -1764,21 +1867,28 @@ const ArenaUnitSprite: React.FC<ArenaUnitSpriteProps> = React.memo(({
         className={`relative ${canManualUlt ? 'cursor-pointer' : ''} ${
           isHit
             ? 'animate-pixel-hit'
-            : isAnimating
-              ? unit.side === 'ally'
-                ? 'animate-attack-right'
-                : 'animate-attack-left'
-              : !dead
-                ? 'animate-pixel-bob'
-                : ''
+            : isPunching
+              ? 'animate-saitama-punch'
+              : isAnimating
+                ? unit.side === 'ally'
+                  ? 'animate-attack-right'
+                  : 'animate-attack-left'
+                : !dead
+                  ? isSaitama
+                    ? 'animate-saitama-idle'
+                    : 'animate-pixel-bob'
+                  : ''
         }`}
       >
         {unit.side === 'ally' && tpl ? (
           <HeroPixelSprite
+            heroId={unit.templateId}
             recipe={tpl.sprite}
-            size={88}
+            size={isSaitama ? 94 : 88}
             awakened={unit.awakened}
             casting={isCasting}
+            angry={Boolean(unit.isAngry)}
+            punching={isPunching}
             mutation={unit.mutation}
           />
         ) : (

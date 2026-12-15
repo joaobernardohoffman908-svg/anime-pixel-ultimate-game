@@ -410,7 +410,7 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
             <button
               key={t.id}
               onClick={() => {
-                sfx.click();
+                sfx.menuOpen();
                 setActiveTab(t.id);
               }}
               className={`px-3.5 py-2 text-[11px] font-pixel flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer border transition-colors ${

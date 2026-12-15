@@ -1,5 +1,17 @@
 {
   "appId": "com.animepixellegends.game",
-  "appName": "Anime Pixel Legends",
-  "webDir": "dist"
+  "appName": "Anime Pixel Ultimate",
+  "webDir": "dist",
+  "plugins": {
+    "SplashScreen": {
+      "launchShowDuration": 1600,
+      "launchAutoHide": true,
+      "backgroundColor": "#0B0E17",
+      "androidSplashResourceName": "splash",
+      "androidScaleType": "CENTER_CROP",
+      "showSpinner": false,
+      "splashFullScreen": true,
+      "splashImmersive": true
+    }
+  }
 }

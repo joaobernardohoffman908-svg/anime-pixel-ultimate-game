@@ -181,6 +181,8 @@ export interface ShopSkillDef {
 
 export type PetSpecies =
   | 'saitama'
+  | 'seraph'
+  | 'leviathan'
   | 'dragon'
   | 'tentails'
   | 'cursed'
@@ -221,6 +223,8 @@ export interface PetTemplate {
   primaryColor: string;
   secondaryColor: string;
   eventExclusive?: boolean;
+  isExclusive?: boolean;
+  imageUrl?: string;
 }
 
 export interface OwnedPet {

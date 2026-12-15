@@ -7,11 +7,21 @@ class PixelSoundEngine {
 
   public sfxEnabled = true;
   public bgmEnabled = true;
+  public bgmAutoStartAllowed = false;
   public isBossMode = false;
 
   private bgmTimer: number | null = null;
   private stepIndex = 0;
   private unlockBound = false;
+  private lastSfxAt: Record<string, number> = {};
+
+  private canPlayThrottled(key: string, minGapMs: number): boolean {
+    const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
+    const prev = this.lastSfxAt[key] || 0;
+    if (now - prev < minGapMs) return false;
+    this.lastSfxAt[key] = now;
+    return true;
+  }
 
   constructor() {
     if (typeof window !== 'undefined' && !this.unlockBound) {
@@ -21,7 +31,7 @@ class PixelSoundEngine {
         if (ctx && ctx.state === 'suspended') {
           ctx.resume().catch(() => {});
         }
-        if (this.bgmEnabled && this.bgmTimer === null) {
+        if (this.bgmAutoStartAllowed && this.bgmEnabled && this.bgmTimer === null) {
           this.startMusic();
         }
       };
@@ -147,9 +157,9 @@ class PixelSoundEngine {
     const osc = ctx.createOscillator();
     const gain = ctx.createGain();
     osc.type = 'sine';
-    osc.frequency.setValueAtTime(145, now);
-    osc.frequency.exponentialRampToValueAtTime(42, now + 0.11);
-    gain.gain.setValueAtTime(0.095, now);
+    osc.frequency.setValueAtTime(140, now);
+    osc.frequency.exponentialRampToValueAtTime(44, now + 0.11);
+    gain.gain.setValueAtTime(0.072, now);
     gain.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
     osc.connect(gain);
     gain.connect(this.masterGain);
@@ -166,18 +176,18 @@ class PixelSoundEngine {
 
     const filter = ctx.createBiquadFilter();
     filter.type = 'bandpass';
-    filter.frequency.setValueAtTime(1900, now);
+    filter.frequency.setValueAtTime(1950, now);
     filter.Q.setValueAtTime(1.1, now);
 
     const gain = ctx.createGain();
-    gain.gain.setValueAtTime(0.032, now);
-    gain.gain.exponentialRampToValueAtTime(0.0008, now + 0.09);
+    gain.gain.setValueAtTime(0.026, now);
+    gain.gain.exponentialRampToValueAtTime(0.0008, now + 0.085);
 
     src.connect(filter);
     filter.connect(gain);
     gain.connect(this.masterGain);
     src.start(now);
-    src.stop(now + 0.095);
+    src.stop(now + 0.09);
   }
 
   private playHiHat(accent = false) {
@@ -189,17 +199,17 @@ class PixelSoundEngine {
 
     const filter = ctx.createBiquadFilter();
     filter.type = 'highpass';
-    filter.frequency.setValueAtTime(6800, now);
+    filter.frequency.setValueAtTime(7000, now);
 
     const gain = ctx.createGain();
-    gain.gain.setValueAtTime(accent ? 0.022 : 0.012, now);
-    gain.gain.exponentialRampToValueAtTime(0.0005, now + 0.038);
+    gain.gain.setValueAtTime(accent ? 0.015 : 0.009, now);
+    gain.gain.exponentialRampToValueAtTime(0.0005, now + 0.036);
 
     src.connect(filter);
     filter.connect(gain);
     gain.connect(this.masterGain);
     src.start(now);
-    src.stop(now + 0.042);
+    src.stop(now + 0.04);
   }
 
   setBossMode(isBoss: boolean) {
@@ -211,53 +221,53 @@ class PixelSoundEngine {
     }
   }
 
-  // Heroic Multi-Section 128-Step Anime RPG Soundtrack (Lead + Harmony Arp + Octave Bass + Drum Groove)
+  // Updated Multi-Section 128-Step Anime Pixel Ultimate Soundtrack (Warm Lead + Fifth Harmony + Arp + Bass + Drums)
   startMusic() {
     if (!this.bgmEnabled || this.bgmTimer !== null || typeof window === 'undefined') return;
 
-    // Section A (Anime Shonen Hero Theme) + Section B (Epic Chorus & Bridge) — 128 eighth-note steps
+    // Fresh uplifting Anime Opening motif (Section A: Heroic Adventure, Section B: Soaring Ultimate Climax)
     const melody = [
-      // Bar 1-2 (A minor -> F major)
-      659.25, 0, 783.99, 880.0, 987.77, 0, 880.0, 783.99,
-      659.25, 783.99, 880.0, 0, 1046.5, 987.77, 880.0, 0,
-      // Bar 3-4 (C major -> G major)
-      783.99, 0, 880.0, 1046.5, 1174.66, 0, 1046.5, 987.77,
-      880.0, 783.99, 659.25, 0, 783.99, 0, 659.25, 0,
-      // Bar 5-6 (D minor -> A minor)
-      587.33, 659.25, 783.99, 0, 880.0, 783.99, 659.25, 587.33,
-      523.25, 659.25, 880.0, 0, 987.77, 880.0, 783.99, 0,
-      // Bar 7-8 (F major -> E7 turnaround)
-      698.46, 783.99, 880.0, 0, 1046.5, 987.77, 880.0, 783.99,
-      659.25, 587.33, 523.25, 587.33, 659.25, 783.99, 659.25, 0,
+      // Bar 1-2 (F#m -> D)
+      739.99, 0, 880.0, 987.77, 1108.73, 0, 987.77, 880.0,
+      739.99, 880.0, 987.77, 0, 1174.66, 1108.73, 987.77, 0,
+      // Bar 3-4 (A -> E)
+      880.0, 0, 987.77, 1108.73, 1318.51, 0, 1174.66, 1108.73,
+      987.77, 880.0, 739.99, 0, 880.0, 0, 659.25, 0,
+      // Bar 5-6 (Bm -> F#m)
+      587.33, 659.25, 739.99, 0, 880.0, 739.99, 659.25, 587.33,
+      554.37, 659.25, 880.0, 0, 987.77, 880.0, 739.99, 0,
+      // Bar 7-8 (D -> C#7 turnaround)
+      739.99, 880.0, 987.77, 0, 1174.66, 1108.73, 987.77, 880.0,
+      830.61, 739.99, 659.25, 739.99, 830.61, 987.77, 830.61, 0,
 
-      // Section B: Soaring Chorus (Higher Octave Anime Climax!)
-      880.0, 0, 1046.5, 1174.66, 1318.51, 0, 1174.66, 1046.5,
-      987.77, 1046.5, 1174.66, 0, 1318.51, 0, 1174.66, 987.77,
-      1046.5, 0, 987.77, 880.0, 783.99, 880.0, 1046.5, 0,
-      987.77, 880.0, 783.99, 659.25, 783.99, 880.0, 987.77, 0,
+      // Section B: Soaring Ultimate Chorus!
+      1108.73, 0, 1318.51, 1479.98, 1661.22, 0, 1479.98, 1318.51,
+      1174.66, 1318.51, 1479.98, 0, 1661.22, 0, 1479.98, 1318.51,
+      1108.73, 0, 987.77, 880.0, 830.61, 880.0, 1108.73, 0,
+      987.77, 880.0, 830.61, 739.99, 830.61, 880.0, 987.77, 0,
 
-      // Bridge into Boss Riff
-      880.0, 987.77, 1046.5, 1318.51, 1174.66, 1046.5, 987.77, 880.0,
-      783.99, 880.0, 987.77, 0, 1046.5, 987.77, 880.0, 783.99,
-      659.25, 0, 783.99, 880.0, 1046.5, 0, 1174.66, 1318.51,
-      1174.66, 1046.5, 987.77, 880.0, 783.99, 0, 659.25, 0,
+      // Bridge & Resolve
+      1108.73, 1174.66, 1318.51, 1479.98, 1318.51, 1174.66, 1108.73, 987.77,
+      880.0, 987.77, 1108.73, 0, 1174.66, 1108.73, 987.77, 880.0,
+      739.99, 0, 880.0, 987.77, 1108.73, 0, 1318.51, 1479.98,
+      1318.51, 1174.66, 1108.73, 987.77, 880.0, 0, 739.99, 0,
     ];
 
     const arpChords = [
-      // Am - F - C - G - Dm - Am - F - E
-      [220.0, 261.63, 329.63, 440.0],
-      [174.61, 220.0, 261.63, 349.23],
-      [261.63, 329.63, 392.0, 523.25],
-      [196.0, 246.94, 293.66, 392.0],
-      [146.83, 174.61, 220.0, 293.66],
-      [220.0, 261.63, 329.63, 440.0],
-      [174.61, 220.0, 261.63, 349.23],
+      // F#m - D - A - E - Bm - F#m - D - C#7
+      [185.0, 220.0, 277.18, 369.99],
+      [146.83, 185.0, 220.0, 293.66],
+      [220.0, 277.18, 329.63, 440.0],
       [164.81, 207.65, 246.94, 329.63],
+      [123.47, 146.83, 185.0, 246.94],
+      [185.0, 220.0, 277.18, 369.99],
+      [146.83, 185.0, 220.0, 293.66],
+      [138.59, 174.61, 207.65, 277.18],
     ];
 
-    const bassRoots = [110.0, 87.31, 130.81, 98.0, 146.83, 110.0, 87.31, 82.41];
+    const bassRoots = [92.5, 73.42, 110.0, 82.41, 123.47, 92.5, 73.42, 69.3];
 
-    const stepMs = this.isBossMode ? 132 : 150;
+    const stepMs = this.isBossMode ? 136 : 154;
 
     this.bgmTimer = window.setInterval(() => {
       if (!this.bgmEnabled) return;
@@ -273,22 +283,23 @@ class PixelSoundEngine {
       const arpNote = chord[idx % chord.length];
       const rootBass = bassRoots[barIdx];
 
-      // 1. Expressive Lead Synth + subtle octave shimmer in Section B or Boss mode
+      // 1. Warm Dual-Layer Lead Synth + Chorus Harmony
       if (mNote > 0) {
-        this.playTone(mNote, 0.16, 'square', 0.017, 0, true, true, 3.5);
+        this.playTone(mNote, 0.17, 'triangle', 0.025, 0, true, true, 3.2);
+        this.playTone(mNote, 0.14, 'square', 0.011, 0, true, false, 0);
         if (idx >= 64 || this.isBossMode) {
-          this.playTone(mNote * 0.5, 0.14, 'sawtooth', 0.009, 0, true, false, 0);
+          this.playTone(mNote * 0.749, 0.15, 'sine', 0.011, 0, true, true, 0);
         }
       }
 
-      // 2. Crisp Stereo Echo Arpeggio
-      this.playTone(arpNote, 0.11, 'triangle', 0.013, 0, true, true, 0);
+      // 2. Smooth Stereo Echo Arpeggio
+      this.playTone(arpNote, 0.12, 'triangle', 0.015, 0, true, true, 0);
 
-      // 3. Punchy Driving Octave Bass
+      // 3. Driving Octave Bass
       const bassFreq = stepInBar % 2 === 0 ? rootBass : rootBass * 2;
-      this.playTone(bassFreq, 0.13, 'triangle', this.isBossMode ? 0.036 : 0.03, 0, true, false, 0);
+      this.playTone(bassFreq, 0.14, 'triangle', this.isBossMode ? 0.036 : 0.031, 0, true, false, 0);
 
-      // 4. Synthesized 16-bit Drum Kit
+      // 4. Balanced 16-bit Drum Kit
       if (stepInBar === 0 || stepInBar === 4 || (this.isBossMode && stepInBar === 6)) {
         this.playKick();
       }
@@ -317,62 +328,150 @@ class PixelSoundEngine {
   }
 
   click() {
-    this.playTone(640, 0.04, 'square', 0.03);
+    this.playTone(640, 0.036, 'triangle', 0.022);
+  }
+
+  // Pleasant crystal chime played when opening any menu or switching menu tabs
+  menuOpen() {
+    if (!this.canPlayThrottled('menuOpen', 45)) return;
+    this.playTone(587.33, 0.075, 'triangle', 0.026, 0, false, true);
+    this.playTone(880.0, 0.11, 'sine', 0.024, 0.038, false, true);
+    this.playTone(1174.66, 0.12, 'triangle', 0.012, 0.068, false, true);
   }
 
   hit() {
-    this.playTone(195, 0.06, 'sawtooth', 0.036);
-    this.playTone(125, 0.07, 'triangle', 0.032, 0.02);
+    if (!this.canPlayThrottled('hit', 55)) return;
+    this.playTone(195, 0.05, 'triangle', 0.013);
+    this.playTone(130, 0.055, 'sine', 0.011, 0.016);
   }
 
   blaster() {
-    this.playTone(760, 0.05, 'sawtooth', 0.034, 0, false, true);
-    this.playTone(430, 0.08, 'square', 0.03, 0.03);
+    if (!this.canPlayThrottled('blaster', 65)) return;
+    this.playTone(720, 0.045, 'triangle', 0.013, 0, false, true);
+    this.playTone(430, 0.065, 'sine', 0.011, 0.025);
   }
 
   crit() {
-    this.playTone(350, 0.06, 'square', 0.048);
-    this.playTone(590, 0.09, 'sawtooth', 0.048, 0.03, false, true);
-    this.playTone(900, 0.1, 'square', 0.038, 0.06, false, true);
+    if (!this.canPlayThrottled('crit', 75)) return;
+    this.playTone(350, 0.055, 'triangle', 0.018);
+    this.playTone(590, 0.08, 'triangle', 0.018, 0.025, false, true);
+    this.playTone(880, 0.09, 'sine', 0.014, 0.05, false, true);
   }
 
   skill() {
-    this.playTone(392, 0.07, 'square', 0.042, 0, false, true);
-    this.playTone(523.25, 0.08, 'square', 0.042, 0.05, false, true);
-    this.playTone(783.99, 0.11, 'triangle', 0.048, 0.1, false, true);
-    this.playTone(1046.5, 0.15, 'square', 0.044, 0.15, false, true);
+    if (!this.canPlayThrottled('skill', 95)) return;
+    this.playTone(392, 0.06, 'triangle', 0.018, 0, false, true);
+    this.playTone(523.25, 0.07, 'triangle', 0.018, 0.045, false, true);
+    this.playTone(783.99, 0.095, 'sine', 0.02, 0.09, false, true);
+    this.playTone(1046.5, 0.12, 'triangle', 0.016, 0.13, false, true);
   }
 
   rouletteTick() {
-    this.playTone(940, 0.028, 'square', 0.022);
+    this.playTone(920, 0.024, 'triangle', 0.016);
   }
 
   purchase() {
-    this.playTone(659.25, 0.06, 'triangle', 0.042, 0, false, true);
-    this.playTone(987.77, 0.12, 'square', 0.042, 0.06, false, true);
+    this.playTone(659.25, 0.06, 'triangle', 0.028, 0, false, true);
+    this.playTone(987.77, 0.11, 'sine', 0.028, 0.055, false, true);
   }
 
   summon(highTier: boolean) {
     if (highTier) {
       [523.25, 659.25, 783.99, 1046.5, 1318.5].forEach((f, i) => {
-        this.playTone(f, 0.14, 'square', 0.048, i * 0.07, false, true);
+        this.playTone(f, 0.13, 'triangle', 0.03, i * 0.07, false, true);
       });
     } else {
       [440, 554.37, 659.25].forEach((f, i) => {
-        this.playTone(f, 0.1, 'triangle', 0.042, i * 0.06, false, true);
+        this.playTone(f, 0.1, 'triangle', 0.026, i * 0.06, false, true);
       });
     }
   }
 
   victory() {
     [523.25, 659.25, 783.99, 1046.5].forEach((n, idx) => {
-      this.playTone(n, 0.12, 'square', 0.038, idx * 0.08, false, true);
+      this.playTone(n, 0.11, 'triangle', 0.026, idx * 0.075, false, true);
     });
   }
 
   upgrade() {
-    this.playTone(440, 0.07, 'triangle', 0.042, 0);
-    this.playTone(659.25, 0.11, 'square', 0.042, 0.06, false, true);
+    this.playTone(440, 0.065, 'triangle', 0.028, 0);
+    this.playTone(659.25, 0.1, 'sine', 0.026, 0.055, false, true);
+  }
+
+  // Crisp, nostalgic 16-bit crystal studio chime for "Studio Pixel" black intro screen
+  async studioChime(): Promise<boolean> {
+    const ctx = this.getContext();
+    if (!ctx) return false;
+    if (ctx.state === 'suspended') {
+      try {
+        await ctx.resume();
+      } catch {
+        return false;
+      }
+    }
+    if (ctx.state !== 'running') return false;
+
+    // Warm sub-bass studio foundation
+    this.playTone(130.81, 1.05, 'triangle', 0.048, 0, true, false, 0);
+    this.playTone(261.63, 0.85, 'sine', 0.032, 0.02, true, true, 0);
+
+    // Crystal ascending arcade sparkle arpeggio (C5 -> E5 -> G5 -> B5 -> D6 -> G6)
+    const notes = [523.25, 659.25, 783.99, 987.77, 1174.66, 1567.98];
+    notes.forEach((freq, idx) => {
+      const t = 0.04 + idx * 0.062;
+      this.playTone(freq, 0.34, 'triangle', 0.04, t, true, true, 2.4);
+      this.playTone(freq * 2, 0.22, 'sine', 0.016, t + 0.01, true, true, 0);
+    });
+
+    // Golden resolving shimmer tail
+    this.playTone(1046.5, 0.72, 'triangle', 0.034, 0.44, true, true, 3.0);
+    this.playTone(1318.51, 0.76, 'sine', 0.028, 0.46, true, true, 2.0);
+    return true;
+  }
+
+  // Tight, balanced Serious Punch impact FX for enraged Saitama (softened so it doesn't overpower music)
+  seriousPunch() {
+    if (!this.sfxEnabled) return;
+    if (!this.canPlayThrottled('seriousPunch', 120)) return;
+    const ctx = this.getContext();
+    if (!ctx || !this.masterGain) return;
+    const now = ctx.currentTime;
+
+    // Controlled deep sub-bass punch thump
+    const subOsc = ctx.createOscillator();
+    const subGain = ctx.createGain();
+    subOsc.type = 'sine';
+    subOsc.frequency.setValueAtTime(125, now);
+    subOsc.frequency.exponentialRampToValueAtTime(34, now + 0.24);
+    subGain.gain.setValueAtTime(0.036, now);
+    subGain.gain.exponentialRampToValueAtTime(0.001, now + 0.26);
+    subOsc.connect(subGain);
+    subGain.connect(this.masterGain);
+    subOsc.start(now);
+    subOsc.stop(now + 0.27);
+
+    // Subtle wind-pressure whoosh
+    if (this.noiseBuffer) {
+      const noise = ctx.createBufferSource();
+      noise.buffer = this.noiseBuffer;
+      const bp = ctx.createBiquadFilter();
+      bp.type = 'bandpass';
+      bp.frequency.setValueAtTime(850, now);
+      bp.Q.setValueAtTime(0.8, now);
+      const nGain = ctx.createGain();
+      nGain.gain.setValueAtTime(0.022, now);
+      nGain.gain.exponentialRampToValueAtTime(0.001, now + 0.15);
+      noise.connect(bp);
+      bp.connect(nGain);
+      nGain.connect(this.masterGain);
+      noise.start(now);
+      noise.stop(now + 0.16);
+    }
+
+    // Crisp hero impact chime
+    this.playTone(392, 0.075, 'triangle', 0.02, 0, false, true);
+    this.playTone(783.99, 0.11, 'sine', 0.018, 0.025, false, true);
+    this.playTone(1174.66, 0.18, 'triangle', 0.015, 0.055, false, true);
   }
 }
 

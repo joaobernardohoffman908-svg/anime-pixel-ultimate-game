@@ -39,9 +39,11 @@ import { BattleArena, BattleRewardPayload, RobloxMenuTab } from './components/Ba
 import { CodesModal } from './components/CodesModal';
 import { CodexAndQuestsView } from './components/CodexAndQuestsView';
 import { ForgeAndCrestsView } from './components/ForgeAndCrestsView';
-import { OfflineIndicator, PWAInstallButton } from './components/PWAInstallButton';
+import { PWAInstallButton, OfflineIndicator } from './components/PWAInstallButton';
 import { ShopAndRouletteView } from './components/ShopAndRouletteView';
+import { StudioSplashScreen } from './components/StudioSplashScreen';
 import { TeamView } from './components/TeamView';
+import { TitleLoginScreen } from './components/TitleLoginScreen';
 import { HERO_MAP } from './data/heroes';
 import {
   EVENT_CONFIG,
@@ -137,6 +139,7 @@ const MENU_TITLES: Record<RobloxMenuTab, string> = {
 };
 
 export function App() {
+  const [screenPhase, setScreenPhase] = useState<'studio_splash' | 'login' | 'playing'>('studio_splash');
   const [saveState, setSaveState] = useState<SaveState>(() => migrateSaveState(loadSaveState()));
   const [activeModal, setActiveModal] = useState<RobloxMenuTab | null>(null);
   const [shopInitialTab, setShopInitialTab] = useState<
@@ -308,8 +311,10 @@ export function App() {
   }, []);
 
   useEffect(() => {
-    sfx.setBgmEnabled(bgmEnabled);
-  }, [bgmEnabled]);
+    const canPlayBgm = bgmEnabled && screenPhase === 'playing';
+    sfx.bgmAutoStartAllowed = screenPhase === 'playing';
+    sfx.setBgmEnabled(canPlayBgm);
+  }, [bgmEnabled, screenPhase]);
 
   useEffect(() => {
     return () => {
@@ -1373,6 +1378,8 @@ export function App() {
       15: { gems: 3000, eggs: 2 },
       25: { gems: 5500, eggs: 3 },
       35: { gems: 10000, eggs: 5 },
+      45: { gems: 15000, eggs: 6 },
+      60: { gems: 25000, eggs: 10 },
     };
     const rew = rewardMap[milestoneCount];
     if (!rew) return;
@@ -1852,6 +1859,43 @@ export function App() {
     return saveState.progress.stats[metric];
   };
 
+  if (screenPhase === 'studio_splash') {
+    return (
+      <div className="fixed inset-0 w-full h-[100dvh] bg-black text-white overflow-hidden select-none">
+        <StudioSplashScreen onComplete={() => setScreenPhase('login')} />
+      </div>
+    );
+  }
+
+  if (screenPhase === 'login') {
+    return (
+      <div className="fixed inset-0 w-full h-[100dvh] bg-[#0B0E17] text-slate-100 overflow-hidden select-none touch-manipulation">
+        <TitleLoginScreen
+          cloudUser={cloudUser}
+          cloudSyncStatus={cloudSyncStatus}
+          cloudMessage={cloudMessage}
+          isEmbeddedWebView={isEmbeddedAndroidWebView()}
+          serverVersion={serverVersion}
+          playerLevel={saveState.progress.playerLevel}
+          heroesCount={saveState.heroes.length}
+          petsCount={saveState.pets.length}
+          gemsCount={saveState.resources.gems}
+          bgmEnabled={bgmEnabled}
+          soundEnabled={saveState.soundEnabled}
+          onToggleBgm={() => setBgmEnabled((v) => !v)}
+          onToggleSound={() =>
+            setSaveState((prev) => ({ ...prev, soundEnabled: !prev.soundEnabled }))
+          }
+          onGoogleSignIn={handleGoogleSignIn}
+          onGoogleSignOut={handleGoogleSignOut}
+          onManualSyncNow={handleManualSyncNow}
+          onEnterBattle={() => setScreenPhase('playing')}
+        />
+        <OfflineIndicator />
+      </div>
+    );
+  }
+
   return (
     <div className="fixed inset-0 w-full h-[100dvh] bg-[#120A10] text-slate-100 overflow-hidden select-none touch-manipulation">
       {/* Full-Viewport Live Roblox Battle Arena */}
@@ -1954,7 +1998,7 @@ export function App() {
                 <button
                   key={id}
                   onClick={() => {
-                    sfx.click();
+                    sfx.menuOpen();
                     setActiveModal(id);
                   }}
                   className={`px-3 py-1.5 text-[11px] font-pixel whitespace-nowrap shrink-0 cursor-pointer border-2 transition-colors ${
@@ -2572,7 +2616,7 @@ export function App() {
                         </div>
                         <button
                           onClick={() => {
-                            sfx.click();
+                            sfx.menuOpen();
                             setActiveModal(null);
                             setAdminOpen(true);
                           }}
@@ -2630,7 +2674,7 @@ export function App() {
 
                       <button
                         onClick={() => {
-                          sfx.click();
+                          sfx.menuOpen();
                           setCodesOpen(true);
                         }}
                         className="pixel-btn px-3.5 py-2 text-xs font-pixel bg-amber-500 text-slate-950 font-bold flex items-center gap-1.5 cursor-pointer"
@@ -2657,6 +2701,17 @@ export function App() {
                       >
                         {saveState.soundEnabled ? <Volume2 className="w-4 h-4" /> : <VolumeX className="w-4 h-4" />}
                         Efeitos: {saveState.soundEnabled ? 'ON' : 'OFF'}
+                      </button>
+
+                      <button
+                        onClick={() => {
+                          sfx.click();
+                          setActiveModal(null);
+                          setScreenPhase('login');
+                        }}
+                        className="pixel-btn px-3.5 py-2 text-xs font-pixel bg-[#1D2842] text-sky-200 flex items-center gap-1.5 cursor-pointer"
+                      >
+                        <LogIn className="w-4 h-4" /> Tela Inicial
                       </button>
                     </div>
                   </div>

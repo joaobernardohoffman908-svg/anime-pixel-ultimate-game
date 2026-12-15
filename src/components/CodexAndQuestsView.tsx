@@ -18,6 +18,8 @@ const INDEX_MILESTONES = [
   { count: 15, rewardGems: 3000, rewardEggs: 2 },
   { count: 25, rewardGems: 5500, rewardEggs: 3 },
   { count: 35, rewardGems: 10000, rewardEggs: 5 },
+  { count: 45, rewardGems: 15000, rewardEggs: 6 },
+  { count: 60, rewardGems: 25000, rewardEggs: 10 },
 ];
 
 export const CodexAndQuestsView: React.FC<CodexAndQuestsViewProps> = ({
@@ -122,7 +124,7 @@ export const CodexAndQuestsView: React.FC<CodexAndQuestsViewProps> = ({
               return (
                 <div
                   key={hero.id}
-                  className={`p-3 border-2 ${rc.border} ${
+                  className={`pixel-card-auto p-3 border-2 ${rc.border} ${
                     unlocked ? rc.bg : 'bg-[#0B0E17] opacity-55 grayscale'
                   } flex flex-col items-center text-center gap-2`}
                 >
@@ -154,7 +156,7 @@ export const CodexAndQuestsView: React.FC<CodexAndQuestsViewProps> = ({
               return (
                 <div
                   key={pet.id}
-                  className={`p-3 border-2 ${rc.border} ${
+                  className={`pixel-card-auto p-3 border-2 ${rc.border} ${
                     unlocked ? rc.bg : 'bg-[#0B0E17] opacity-55 grayscale'
                   } flex items-center gap-3`}
                 >

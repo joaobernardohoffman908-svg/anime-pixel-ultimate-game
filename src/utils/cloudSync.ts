@@ -4,8 +4,9 @@ import { db, handleFirestoreError, OperationType } from '../firebase';
 import { SaveState } from '../types/game';
 import { createInitialSaveState, uid } from './gameMath';
 
-export const SERVER_SAVE_VERSION = 5;
+export const SERVER_SAVE_VERSION = 6;
 const DEVICE_ACCOUNT_ID_KEY = 'anime_pixel_legends_device_account_id';
+const DEVICE_SECRET_KEY = 'anime_pixel_legends_device_secret';
 const LAST_MODIFIED_KEY = 'anime_pixel_legends_last_modified_ms';
 
 export function getOrCreateDeviceAccountId(): string {
@@ -19,6 +20,28 @@ export function getOrCreateDeviceAccountId(): string {
     return created;
   } catch {
     return uid('apl_dev');
+  }
+}
+
+export function getOrCreateDeviceSecret(): string {
+  try {
+    const existing = localStorage.getItem(DEVICE_SECRET_KEY);
+    if (existing && /^[a-fA-F0-9]{32,128}$/.test(existing)) {
+      return existing;
+    }
+    const bytes = new Uint8Array(24);
+    if (typeof crypto !== 'undefined' && crypto.getRandomValues) {
+      crypto.getRandomValues(bytes);
+    } else {
+      for (let i = 0; i < bytes.length; i++) {
+        bytes[i] = Math.floor(Math.random() * 256);
+      }
+    }
+    const secret = Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
+    localStorage.setItem(DEVICE_SECRET_KEY, secret);
+    return secret;
+  } catch {
+    return '';
   }
 }
 
@@ -328,9 +351,13 @@ export async function fetchServerVersionInfo(): Promise<{ serverVersion: number 
 
 export async function syncGuestAccountToServer(accountId: string, saveState: SaveState): Promise<boolean> {
   try {
+    const deviceSecret = getOrCreateDeviceSecret();
+    const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+    if (deviceSecret) headers['X-Device-Secret'] = deviceSecret;
+
     const res = await fetch(`/api/guest-save/${encodeURIComponent(accountId)}`, {
       method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
+      headers,
       body: JSON.stringify({
         saveState,
         updatedAt: Date.now(),
@@ -346,7 +373,11 @@ export async function loadGuestAccountFromServer(
   accountId: string
 ): Promise<{ saveState: SaveState; updatedAt: number } | null> {
   try {
-    const res = await fetch(`/api/guest-save/${encodeURIComponent(accountId)}`);
+    const deviceSecret = getOrCreateDeviceSecret();
+    const headers: Record<string, string> = {};
+    if (deviceSecret) headers['X-Device-Secret'] = deviceSecret;
+
+    const res = await fetch(`/api/guest-save/${encodeURIComponent(accountId)}`, { headers });
     if (!res.ok) return null;
     const data = (await res.json()) as { saveState?: Partial<SaveState>; updatedAt?: number };
     if (!data.saveState) return null;

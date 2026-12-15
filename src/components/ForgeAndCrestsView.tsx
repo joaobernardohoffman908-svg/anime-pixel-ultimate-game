@@ -89,7 +89,7 @@ export const ForgeAndCrestsView: React.FC<ForgeAndCrestsViewProps> = ({
         <div className="flex flex-wrap items-center gap-2">
           <button
             onClick={() => {
-              sfx.click();
+              sfx.menuOpen();
               setSubTab('forge');
             }}
             className={`px-4 py-2 text-xs font-pixel flex items-center gap-1.5 cursor-pointer ${
@@ -103,7 +103,7 @@ export const ForgeAndCrestsView: React.FC<ForgeAndCrestsViewProps> = ({
           </button>
           <button
             onClick={() => {
-              sfx.click();
+              sfx.menuOpen();
               setSubTab('crests');
             }}
             className={`px-4 py-2 text-xs font-pixel flex items-center gap-1.5 cursor-pointer ${
@@ -117,7 +117,7 @@ export const ForgeAndCrestsView: React.FC<ForgeAndCrestsViewProps> = ({
           </button>
           <button
             onClick={() => {
-              sfx.click();
+              sfx.menuOpen();
               setSubTab('pets');
             }}
             className={`px-4 py-2 text-xs font-pixel flex items-center gap-1.5 cursor-pointer ${
@@ -241,7 +241,7 @@ export const ForgeAndCrestsView: React.FC<ForgeAndCrestsViewProps> = ({
                 return (
                   <div
                     key={gear.instanceId}
-                    className={`p-3 border ${RARITY_COLORS[tpl.rarity].border} bg-[#0D111C] flex flex-col sm:flex-row sm:items-center justify-between gap-3`}
+                    className={`pixel-card-auto p-3 border ${RARITY_COLORS[tpl.rarity].border} bg-[#0D111C] flex flex-col sm:flex-row sm:items-center justify-between gap-3`}
                   >
                     <div className="flex items-center gap-3 min-w-0">
                       <PixelItemImage
@@ -305,12 +305,16 @@ export const ForgeAndCrestsView: React.FC<ForgeAndCrestsViewProps> = ({
               <img
                 src="/src/assets/images/symbol_divine_god_1797269909380.jpg"
                 alt="Novo Símbolo Divino e Deus"
+                loading="lazy"
+                decoding="async"
                 referrerPolicy="no-referrer"
                 className="w-14 h-14 object-cover border-2 border-amber-300 pixelated shrink-0"
               />
               <img
                 src="/src/assets/images/symbol_crest_sacred_1797269911186.jpg"
                 alt="Símbolos Divinos Sagrados"
+                loading="lazy"
+                decoding="async"
                 referrerPolicy="no-referrer"
                 className="w-14 h-14 object-cover border-2 border-yellow-300 pixelated shrink-0"
               />
@@ -417,7 +421,7 @@ export const ForgeAndCrestsView: React.FC<ForgeAndCrestsViewProps> = ({
                     return (
                       <div
                         key={crest.instanceId}
-                        className={`p-3 border ${RARITY_COLORS[ct.rarity].border} bg-[#0D111C] text-xs flex items-center gap-3`}
+                        className={`pixel-card-auto p-3 border ${RARITY_COLORS[ct.rarity].border} bg-[#0D111C] text-xs flex items-center gap-3`}
                       >
                         <PixelItemImage
                           kind={ct.rarity === 'Divine' || ct.rarity === 'God' ? 'divine_symbol' : 'crest'}
@@ -508,7 +512,7 @@ export const ForgeAndCrestsView: React.FC<ForgeAndCrestsViewProps> = ({
             )}
 
             <div className="text-[11px] text-slate-400 border-t border-white/10 pt-3">
-              Total de Espécies no Jogo: {PET_TEMPLATES.length} Mascotes (incluindo Wish Dragon, Ten-Tails e Cursed Queen).
+              Total de Espécies no Jogo: {PET_TEMPLATES.length} Mascotes (incluindo Serafim Astral, Dragão Kronos, Leviatã do Eclipse e Deus Saitama).
             </div>
           </div>
 
@@ -541,7 +545,7 @@ export const ForgeAndCrestsView: React.FC<ForgeAndCrestsViewProps> = ({
                 return (
                   <div
                     key={pet.instanceId}
-                    className={`p-3 border-2 ${
+                    className={`pixel-card-auto p-3 border-2 ${
                       pt.rarity === 'God'
                         ? 'border-god-rainbow bg-god-rainbow'
                         : isEquipped

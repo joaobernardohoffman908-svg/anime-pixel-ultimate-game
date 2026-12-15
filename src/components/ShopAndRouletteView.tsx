@@ -402,7 +402,7 @@ export const ShopAndRouletteView: React.FC<ShopAndRouletteViewProps> = ({
         <div className="flex flex-wrap items-center gap-2">
           <button
             onClick={() => {
-              sfx.click();
+              sfx.menuOpen();
               setSubTab('hero_wheel');
             }}
             className={`px-3.5 py-2 text-xs font-pixel flex items-center gap-1.5 cursor-pointer whitespace-nowrap ${
@@ -416,7 +416,7 @@ export const ShopAndRouletteView: React.FC<ShopAndRouletteViewProps> = ({
           </button>
           <button
             onClick={() => {
-              sfx.click();
+              sfx.menuOpen();
               setSubTab('pet_wheel');
             }}
             className={`px-3.5 py-2 text-xs font-pixel flex items-center gap-1.5 cursor-pointer whitespace-nowrap ${
@@ -430,7 +430,7 @@ export const ShopAndRouletteView: React.FC<ShopAndRouletteViewProps> = ({
           </button>
           <button
             onClick={() => {
-              sfx.click();
+              sfx.menuOpen();
               setSubTab('swords');
             }}
             className={`px-3.5 py-2 text-xs font-pixel flex items-center gap-1.5 cursor-pointer whitespace-nowrap ${
@@ -444,7 +444,7 @@ export const ShopAndRouletteView: React.FC<ShopAndRouletteViewProps> = ({
           </button>
           <button
             onClick={() => {
-              sfx.click();
+              sfx.menuOpen();
               setSubTab('market');
             }}
             className={`px-3.5 py-2 text-xs font-pixel flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0 ${
@@ -458,7 +458,7 @@ export const ShopAndRouletteView: React.FC<ShopAndRouletteViewProps> = ({
           </button>
           <button
             onClick={() => {
-              sfx.click();
+              sfx.menuOpen();
               setSubTab('abilities');
             }}
             className={`px-3.5 py-2 text-xs font-pixel flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0 ${
@@ -472,7 +472,7 @@ export const ShopAndRouletteView: React.FC<ShopAndRouletteViewProps> = ({
           </button>
           <button
             onClick={() => {
-              sfx.click();
+              sfx.menuOpen();
               setSubTab('event');
             }}
             className={`px-3.5 py-2 text-xs font-pixel flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0 ${
